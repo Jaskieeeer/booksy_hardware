@@ -1,20 +1,51 @@
+import os
+import sys
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlmodel import SQLModel
+from sqlmodel import Session, SQLModel, select
 
 from app.db import engine
 from app import models  # noqa: F401  (registers models on SQLModel.metadata)
+from app.models import User
+from app.routes.auth import router as auth_router
+from app.security import hash_password
 
 # Vite's default dev port is 5173; if that's taken it auto-increments
 # (5174, 5175, ...) unless strictPort is set, so match the whole range.
 VITE_DEV_ORIGIN_REGEX = r"^http://(localhost|127\.0\.0\.1):517\d$"
 
 
+def _seed_admin_if_empty() -> None:
+    with Session(engine) as session:
+        if session.exec(select(User)).first() is not None:
+            return
+
+        admin_email = os.environ.get("ADMIN_EMAIL")
+        admin_password = os.environ.get("ADMIN_PASSWORD")
+        if not admin_email or not admin_password:
+            print(
+                "WARNING: users table is empty and ADMIN_EMAIL/ADMIN_PASSWORD "
+                "are not set — no admin account was seeded.",
+                file=sys.stderr,
+            )
+            return
+
+        session.add(
+            User(
+                email=admin_email,
+                password_hash=hash_password(admin_password),
+                is_admin=True,
+            )
+        )
+        session.commit()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     SQLModel.metadata.create_all(engine)
+    _seed_admin_if_empty()
     yield
 
 
@@ -29,6 +60,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    app.include_router(auth_router)
 
     return app
 
