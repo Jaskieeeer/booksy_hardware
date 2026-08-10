@@ -3,7 +3,8 @@
 Read this in full before touching code. This is the single source of truth for scope, schema decisions, and API/route contracts for this session and all future ones.
 
 ## Stack
-- **Backend:** Python + FastAPI, SQLAlchemy ORM, SQLite (file-based, per brief's portability guidance).
+- **Backend:** Python + FastAPI, SQLModel, SQLite (file-based, per brief's portability guidance).
+- **Dependency management**: uv
 - **Frontend:** Vue.js 3 + Vite, Pinia (state), vue-router.
 - **Auth:** JWT, issued on login; no self-service signup (see Non-Goals).
 - **AI:** Semantic Search pillar only — one function sends the query plus the current hardware list (`id`, `name`, `brand`, `status`) to an LLM, asks for a JSON array of matching `id`s back, and parses that response defensively against malformed/non-JSON output. No embeddings, no vector cache, no keyword fallback.
