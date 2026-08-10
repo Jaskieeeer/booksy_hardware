@@ -17,8 +17,6 @@ SORTABLE_FIELDS = {"name", "brand", "purchase_date", "status"}
 class HardwareCreate(BaseModel):
     name: str
     brand: str
-    serial_number: str | None = None
-    category: str | None = None
     purchase_date: date | None = None
 
 
@@ -79,8 +77,6 @@ def create_hardware(payload: HardwareCreate, db: Session = Depends(get_db)) -> H
     item = Hardware(
         name=payload.name,
         brand=payload.brand,
-        serial_number=payload.serial_number,
-        category=payload.category,
         purchase_date=payload.purchase_date,
         status="Available",
     )

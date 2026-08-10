@@ -30,10 +30,6 @@ class Hardware(SQLModel, table=True):
     notes: str | None = None
     history: str | None = None
 
-    # Captured on Add Device only; no backing seed field (ui-map.md Deviation 1).
-    serial_number: str | None = None
-    category: str | None = None
-
     # The current renter's email, set directly by the rent/return flow —
     # not a FK, so seeding Hardware never depends on a users table existing.
     assigned_to: str | None = None

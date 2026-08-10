@@ -20,11 +20,11 @@ Companion to CLAUDE.md. Maps routes and components to the wireframes, and record
 | `PasswordInput` | Password field on the login form. |
 | `Sidebar` | Persistent left nav — Hardware List, My Rentals, Admin Panel (conditional), Logout in the footer. |
 | `AiSearchBar` | "Ask AI..." input on the dashboard; submits the query to `POST /api/search`. |
-| `DataTable` | Generic table — driven by a `columns` prop and a row-actions slot, one component reused three ways rather than built per-view. **Dashboard:** Device Name, Brand, Purchase Date, Status, Rent action (disabled on non-`Available` rows). **Admin:** same columns + Serial Number, Repair/Delete actions only, no Edit (Deviation 4). **My Rentals:** same as Dashboard minus Serial Number, Return action instead of Rent — no separate fetch, filters `useInventory`'s already-loaded list client-side to `assigned_to == current user` (from `/api/me`); shows the wireframe's "You don't have any active rentals" empty state when that filtered list is empty. |
+| `DataTable` | Generic table — driven by a `columns` prop and a row-actions slot, one component reused three ways rather than built per-view. **Dashboard:** Device Name, Brand, Purchase Date, Status, Rent action (disabled on non-`Available` rows). **Admin:** same columns, Repair/Delete actions only, no Edit (Deviation 4). **My Rentals:** same as Dashboard, Return action instead of Rent — no separate fetch, filters `useInventory`'s already-loaded list client-side to `assigned_to == current user` (from `/api/me`); shows the wireframe's "You don't have any active rentals" empty state when that filtered list is empty. |
 | `StatusBadge` | Colored pill for `Available` / `In Use` / `Repair`. |
 | `RentButton` | Triggers `POST /api/hardware/:id/rent`; disabled when the device isn't `Available`. Used inside `DataTable`'s row-actions slot on Dashboard. |
 | `ReturnButton` | Triggers `POST /api/hardware/:id/return`. Used inside `DataTable`'s row-actions slot on My Rentals. |
-| `AddDeviceModal` | "Add New Device" form — Name, Serial Number, Brand, Category. *(Serial Number/Category are captured from the form but have no backing seed field — see Deviation 1; they persist on newly created records only.)* |
+| `AddDeviceModal` | "Add New Device" form — Name, Brand, Purchase Date (see Deviation 1). |
 | `Toast` | Transient confirmation/error notifications (rent, return, add, delete). |
 | `AuthGuard` | Route guard distinguishing admin vs. user; drives which sidebar links render and which routes are reachable. |
 
@@ -33,13 +33,12 @@ Companion to CLAUDE.md. Maps routes and components to the wireframes, and record
 - Table-centric dashboard — no card/grid alternative
 - Status badges (`Available` / `In Repair` / rented-state styling)
 - Rent button disabled on unavailable items
-- The Add Hardware modal, field-for-field
 - Logout placed in the sidebar footer
 - The AI search bar itself, as a UI element (its wiring changes — see Deviation 6)
 - My Rentals as a standing nav item — it appears on every wireframe screen (images 3, 4, 5), not just the AI-search one, so it isn't tied to which AI-native pillar got picked and was never a candidate for removal
 
 ## Deviations, with reasons
-1. **Dropped Serial Number / Category as first-class columns.** The seed dataset (`booksy_brief.pdf`) has no `serialNumber` or `category` field. CLAUDE.md's seed-handling rule is to load the seed as-is rather than inventing data — showing a column with no real values behind it (for 10 of 11 seed rows) would misrepresent the data as more complete than it is. They remain as input fields on Add Device since new devices *can* supply them.
+1. **Dropped Serial Number / Category entirely — not just as table columns, but from the schema and the Add Device form.** The seed dataset (`booksy_brief.pdf`) has no `serialNumber` or `category` field, and CLAUDE.md's seed-handling rule is to load the seed as-is rather than inventing data. Carrying two columns that only ever get populated for admin-created rows added schema surface with no real use in this build, so Add Device captures Name, Brand, and Purchase Date only.
 2. **"Purchase Date" label instead of "Date Added."** The seed's actual field is `purchaseDate`, and it can legitimately predate when a record was entered into this system (the seed itself back-fills historical purchases). Labeling it "Date Added" would misstate what the value means.
 3. **"In Use" status instead of "Rented."** CLAUDE.md's Rental Engine defines the state machine as `Available ↔ In Use`, matching the seed's actual status values. "Rented" implies a lease/checkout relationship the schema doesn't model — the field is a device state, not a rental record.
 4. **No Edit endpoint or icon.** Explicit non-goal in CLAUDE.md — not required by the brief. Keeping hardware mutation to add/delete/repair-status keeps the state space (and what needs guarding) smaller.
