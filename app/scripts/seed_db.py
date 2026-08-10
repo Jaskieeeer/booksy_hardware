@@ -35,6 +35,7 @@ def seed() -> int:
                     status=item.get("status"),
                     notes=item.get("notes"),
                     history=item.get("history"),
+                    assigned_to=item.get("assignedTo"),
                 )
             )
             count += 1

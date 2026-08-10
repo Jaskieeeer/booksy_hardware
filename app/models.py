@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlmodel import Field, Relationship, SQLModel
+from sqlmodel import Field, SQLModel
 
 
 class User(SQLModel, table=True):
@@ -10,8 +10,6 @@ class User(SQLModel, table=True):
     email: str = Field(unique=True, index=True)
     password_hash: str
     is_admin: bool = False
-
-    rentals: list["Hardware"] = Relationship(back_populates="assigned_to")
 
 
 class Hardware(SQLModel, table=True):
@@ -36,5 +34,6 @@ class Hardware(SQLModel, table=True):
     serial_number: str | None = None
     category: str | None = None
 
-    assigned_to_id: int | None = Field(default=None, foreign_key="users.id")
-    assigned_to: User | None = Relationship(back_populates="rentals")
+    # The current renter's email, set directly by the rent/return flow —
+    # not a FK, so seeding Hardware never depends on a users table existing.
+    assigned_to: str | None = None
