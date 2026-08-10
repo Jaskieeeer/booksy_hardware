@@ -10,6 +10,7 @@ from app.db import engine
 from app import models  # noqa: F401  (registers models on SQLModel.metadata)
 from app.models import User
 from app.routes.auth import router as auth_router
+from app.routes.hardware import router as hardware_router
 from app.security import hash_password
 
 # Vite's default dev port is 5173; if that's taken it auto-increments
@@ -62,6 +63,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(auth_router)
+    app.include_router(hardware_router)
 
     return app
 
