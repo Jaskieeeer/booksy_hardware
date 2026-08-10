@@ -1,12 +1,6 @@
-import enum
 from datetime import date
 
 from sqlmodel import Field, Relationship, SQLModel
-
-
-class Role(str, enum.Enum):
-    ADMIN = "admin"
-    USER = "user"
 
 
 class User(SQLModel, table=True):
@@ -15,7 +9,7 @@ class User(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     email: str = Field(unique=True, index=True)
     password_hash: str
-    role: Role
+    is_admin: bool = False
 
     rentals: list["Hardware"] = Relationship(back_populates="assigned_to")
 
