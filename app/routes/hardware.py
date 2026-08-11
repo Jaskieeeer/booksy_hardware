@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from app.db import get_db
-from app.models import Hardware
+from app.models import Hardware, User
 from app.security import get_current_admin, get_current_user
 
 router = APIRouter(prefix="/api/hardware", tags=["hardware"])
@@ -105,7 +105,65 @@ def set_repair_status(
             status_code=http_status.HTTP_404_NOT_FOUND, detail="Hardware not found"
         )
 
+    if item.status == "In Use" and payload.to == "Repair":
+        item.assigned_to = None
+
     item.status = payload.to
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.post("/{hardware_id}/rent", response_model=Hardware)
+def rent_hardware(
+    hardware_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Hardware:
+    item = db.get(Hardware, hardware_id)
+    if item is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND, detail="Hardware not found"
+        )
+    if item.status != "Available":
+        raise HTTPException(
+            status_code=http_status.HTTP_409_CONFLICT,
+            detail="Hardware is not Available",
+        )
+
+    item.status = "In Use"
+    item.assigned_to = user.email
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.post("/{hardware_id}/return", response_model=Hardware)
+def return_hardware(
+    hardware_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Hardware:
+    item = db.get(Hardware, hardware_id)
+    if item is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND, detail="Hardware not found"
+        )
+    if item.status != "In Use":
+        raise HTTPException(
+            status_code=http_status.HTTP_409_CONFLICT,
+            detail="Hardware is not In Use",
+        )
+    if item.assigned_to != user.email and not user.is_admin:
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN,
+            detail="Only the assigned user or an admin can return this hardware",
+        )
+
+    item.status = "Available"
+    item.assigned_to = None
     db.add(item)
     db.commit()
     db.refresh(item)
