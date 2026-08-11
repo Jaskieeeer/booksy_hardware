@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi import status as http_status
@@ -18,6 +19,10 @@ class HardwareCreate(BaseModel):
     name: str
     brand: str
     purchase_date: date | None = None
+
+
+class RepairStatusUpdate(BaseModel):
+    to: Literal["Repair", "Available"]
 
 
 @router.get("", response_model=list[Hardware], dependencies=[Depends(get_current_user)])
@@ -80,6 +85,27 @@ def create_hardware(payload: HardwareCreate, db: Session = Depends(get_db)) -> H
         purchase_date=payload.purchase_date,
         status="Available",
     )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.post(
+    "/{hardware_id}/repair",
+    response_model=Hardware,
+    dependencies=[Depends(get_current_admin)],
+)
+def set_repair_status(
+    hardware_id: int, payload: RepairStatusUpdate, db: Session = Depends(get_db)
+) -> Hardware:
+    item = db.get(Hardware, hardware_id)
+    if item is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND, detail="Hardware not found"
+        )
+
+    item.status = payload.to
     db.add(item)
     db.commit()
     db.refresh(item)
