@@ -1,8 +1,9 @@
 import os
-
+from pathlib import Path
 from sqlmodel import Session, SQLModel, create_engine
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./data/booksy.db")
+DB_PATH = Path(__file__).resolve().parent.parent / "data" / "booksy.db"
+DATABASE_URL = os.environ.get("DATABASE_URL", f"sqlite:///{DB_PATH}")
 
 engine = create_engine(
     DATABASE_URL,
