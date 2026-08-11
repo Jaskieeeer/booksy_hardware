@@ -4,6 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi import status as http_status
 from pydantic import BaseModel
+from sqlalchemy import update
 from sqlmodel import Session, select
 
 from app.db import get_db
@@ -126,15 +127,19 @@ def rent_hardware(
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND, detail="Hardware not found"
         )
-    if item.status != "Available":
+
+    result = db.exec(
+        update(Hardware)
+        .where(Hardware.id == hardware_id, Hardware.status == "Available")
+        .values(status="In Use", assigned_to=user.email)
+    )
+    if result.rowcount == 0:
+        # Either it was never Available, or someone else's rent won the race.
         raise HTTPException(
             status_code=http_status.HTTP_409_CONFLICT,
             detail="Hardware is not Available",
         )
 
-    item.status = "In Use"
-    item.assigned_to = user.email
-    db.add(item)
     db.commit()
     db.refresh(item)
     return item
@@ -162,9 +167,19 @@ def return_hardware(
             detail="Only the assigned user or an admin can return this hardware",
         )
 
-    item.status = "Available"
-    item.assigned_to = None
-    db.add(item)
+    result = db.exec(
+        update(Hardware)
+        .where(Hardware.id == hardware_id, Hardware.status == "In Use")
+        .values(status="Available", assigned_to=None)
+    )
+    if result.rowcount == 0:
+        # Passed both pre-checks but lost a race to another return/repair
+        # dispatch between the read and this write.
+        raise HTTPException(
+            status_code=http_status.HTTP_409_CONFLICT,
+            detail="Hardware is not In Use",
+        )
+
     db.commit()
     db.refresh(item)
     return item
