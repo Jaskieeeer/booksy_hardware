@@ -14,8 +14,12 @@ if os.getenv("DEV_USE_SYSTEM_CERTS"):
 
     truststore.inject_into_ssl()
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlmodel import Session, SQLModel, select
 
 from app.db import engine
@@ -32,6 +36,8 @@ from app.security import hash_password
 # Vite's default dev port is 5173; if that's taken it auto-increments
 # (5174, 5175, ...) unless strictPort is set, so match the whole range.
 VITE_DEV_ORIGIN_REGEX = r"^http://(localhost|127\.0\.0\.1):517\d$"
+
+DIST_DIR = Path(__file__).resolve().parent.parent / "web" / "dist"
 
 
 def _seed_admin_if_empty() -> None:
@@ -85,10 +91,19 @@ def create_app() -> FastAPI:
     app.include_router(search_router)
     app.include_router(users_router)
 
-    # Routes match in registration order. If a SPA catch-all (e.g.
-    # `@app.get("/{full_path:path}")`) is added later to serve the built
-    # frontend, it MUST be registered after every /api/* router above —
-    # otherwise it would swallow /api/health and return HTML instead of JSON.
+    # Routes match in registration order, so this SPA catch-all is registered
+    # after every /api/* router above — otherwise it would swallow /api/health
+    # and return HTML instead of JSON. Guarded on DIST_DIR existing so local
+    # dev without a frontend build doesn't crash on startup.
+    if DIST_DIR.is_dir():
+        app.mount("/assets", StaticFiles(directory=DIST_DIR / "assets"), name="assets")
+
+        @app.get("/{full_path:path}")
+        async def spa(full_path: str):
+            candidate = DIST_DIR / full_path
+            if full_path and candidate.is_file():
+                return FileResponse(candidate)
+            return FileResponse(DIST_DIR / "index.html")
 
     return app
 

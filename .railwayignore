@@ -1,0 +1,10 @@
+# railway up runs with --no-gitignore (web/dist and web/node_modules are
+# gitignored, but dist must ship — see CLAUDE.md StaticFiles mount in
+# app/main.py). This file is the real exclude list for uploads instead.
+.venv/
+__pycache__/
+*.pyc
+.git/
+.env
+data/*.db
+web/node_modules/

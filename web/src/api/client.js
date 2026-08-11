@@ -1,6 +1,9 @@
 import { useAuthStore } from '../stores/auth'
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+// ?? (not ||) so a build-time VITE_API_BASE_URL="" — same-origin deploys,
+// where the SPA is served by the API itself — is respected rather than
+// falling through to the localhost dev default.
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 
 async function request(path, { method = 'GET', body, skipAuthRedirect = false } = {}) {
   const auth = useAuthStore()
