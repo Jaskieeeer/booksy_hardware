@@ -105,7 +105,7 @@ def set_repair_status(
             status_code=http_status.HTTP_404_NOT_FOUND, detail="Hardware not found"
         )
 
-    if item.status == "In Use" and payload.to == "Repair":
+    if item.status == "In Use":
         item.assigned_to = None
 
     item.status = payload.to
