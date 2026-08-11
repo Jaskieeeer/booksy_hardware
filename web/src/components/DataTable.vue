@@ -25,6 +25,16 @@ const slots = useSlots()
 const hasRowActions = computed(() => !!slots['row-actions'])
 const columnCount = computed(() => props.columns.length + (hasRowActions.value ? 1 : 0))
 
+// Lets a caller override how one column's cells render (e.g. a status pill
+// instead of raw text) via a `#cell-<key>` scoped slot, without DataTable
+// needing to know anything about that column's semantics.
+function cellSlotName(column) {
+  return `cell-${column.key}`
+}
+function hasCellSlot(column) {
+  return !!slots[cellSlotName(column)]
+}
+
 const sortKey = ref(null)
 const sortOrder = ref('asc')
 
@@ -83,7 +93,15 @@ const sortedRows = computed(() => {
         </td>
       </tr>
       <tr v-for="row in sortedRows" :key="row[rowKey]">
-        <td v-for="column in columns" :key="column.key">{{ row[column.key] }}</td>
+        <td v-for="column in columns" :key="column.key">
+          <slot
+            v-if="hasCellSlot(column)"
+            :name="cellSlotName(column)"
+            :row="row"
+            :value="row[column.key]"
+          />
+          <template v-else>{{ row[column.key] }}</template>
+        </td>
         <td v-if="hasRowActions" class="data-table__actions">
           <slot name="row-actions" :row="row" />
         </td>
