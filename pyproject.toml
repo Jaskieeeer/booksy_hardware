@@ -9,6 +9,7 @@ dependencies = [
     "google-genai>=2.17.0",
     "pyjwt>=2.13.0",
     "sqlmodel>=0.0.39",
+    "truststore>=0.10.4",
     "uvicorn[standard]>=0.52.1",
 ]
 

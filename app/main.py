@@ -2,6 +2,18 @@ import os
 import sys
 from contextlib import asynccontextmanager
 
+# Dev-machine opt-in only — not something deployment or other developers
+# need. Must run before any SSL context is created (e.g. by search.py's
+# Gemini client) — routes Python's TLS verification through the OS trust
+# store instead of the certifi package's static bundle, so a locally-injected
+# root (corporate proxy, antivirus HTTPS scanning, etc. — e.g. Norton's
+# scanning root on this machine) is trusted like every other app on the
+# machine already trusts it, not just certifi's public list.
+if os.getenv("DEV_USE_SYSTEM_CERTS"):
+    import truststore
+
+    truststore.inject_into_ssl()
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session, SQLModel, select
