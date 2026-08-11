@@ -11,6 +11,8 @@ from app import models  # noqa: F401  (registers models on SQLModel.metadata)
 from app.models import User
 from app.routes.auth import router as auth_router
 from app.routes.hardware import router as hardware_router
+from app.routes.health import router as health_router
+from app.routes.me import router as me_router
 from app.security import hash_password
 
 # Vite's default dev port is 5173; if that's taken it auto-increments
@@ -64,6 +66,13 @@ def create_app() -> FastAPI:
 
     app.include_router(auth_router)
     app.include_router(hardware_router)
+    app.include_router(health_router)
+    app.include_router(me_router)
+
+    # Routes match in registration order. If a SPA catch-all (e.g.
+    # `@app.get("/{full_path:path}")`) is added later to serve the built
+    # frontend, it MUST be registered after every /api/* router above —
+    # otherwise it would swallow /api/health and return HTML instead of JSON.
 
     return app
 
