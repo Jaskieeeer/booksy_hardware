@@ -2,7 +2,7 @@ import { useAuthStore } from '../stores/auth'
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
 
-async function request(path, { method = 'GET', body } = {}) {
+async function request(path, { method = 'GET', body, skipAuthRedirect = false } = {}) {
   const auth = useAuthStore()
 
   const response = await fetch(`${BASE_URL}${path}`, {
@@ -14,9 +14,11 @@ async function request(path, { method = 'GET', body } = {}) {
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
 
-  // /api/auth/login legitimately returns 401 for bad credentials — that's not
-  // a session expiring, so it must not trigger the logout/redirect below.
-  if (response.status === 401 && path !== '/api/auth/login') {
+  // /api/auth/login legitimately returns 401 for bad credentials, and
+  // skipAuthRedirect callers (the bootstrap /api/me check in
+  // stores/auth.js's init()) own their own clearToken() — neither of
+  // those is a session expiring mid-use, so neither should hard-redirect.
+  if (response.status === 401 && path !== '/api/auth/login' && !skipAuthRedirect) {
     auth.clearToken()
     window.location.href = '/login'
     throw new Error('Session expired, please log in again')
@@ -24,7 +26,9 @@ async function request(path, { method = 'GET', body } = {}) {
 
   if (!response.ok) {
     const errorBody = await response.json().catch(() => null)
-    throw new Error(errorBody?.detail || `Request failed with status ${response.status}`)
+    const err = new Error(errorBody?.detail || `Request failed with status ${response.status}`)
+    err.status = response.status
+    throw err
   }
 
   if (response.status === 204) return null
@@ -32,7 +36,7 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 export const api = {
-  get: (path) => request(path),
-  post: (path, body) => request(path, { method: 'POST', body }),
-  delete: (path) => request(path, { method: 'DELETE' }),
+  get: (path, options) => request(path, options),
+  post: (path, body, options) => request(path, { ...options, method: 'POST', body }),
+  delete: (path, options) => request(path, { ...options, method: 'DELETE' }),
 }
