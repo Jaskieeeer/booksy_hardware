@@ -6,3 +6,5 @@
 
 
 session2 start time : 16:30
+
+frontend finished: 18:45
