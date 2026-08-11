@@ -8,7 +8,7 @@ Companion to CLAUDE.md. Maps routes and components to the wireframes, and record
 |---|---|---|---|
 | `/login` | `LoginView` | Public (unauthenticated only) | Credential check only — no domain validation here (see Deviation 5). Redirects to `/dashboard` if already logged in. |
 | `/dashboard` | `DashboardView` | Any authenticated user | Default landing page post-login; full hardware list + AI search. |
-| `/admin` | `AdminView` | Admin only | Gated by `AuthGuard`; nav link itself hidden from non-admins (Deviation 8). |
+| `/admin` | `AdminView` | Admin only | Gated by `AuthGuard`; nav link itself hidden from non-admins (Deviation 8). Tab-based: Hardware tab (device list, Repair/Delete, Add Device) and Users tab (account list, create) — see Deviation 9. |
 | `/my-rentals` | `MyRentalsView` | Any authenticated user | Same hardware data as `/dashboard`, filtered client-side to the current user's assigned devices. |
 
 ## Components
@@ -20,11 +20,12 @@ Companion to CLAUDE.md. Maps routes and components to the wireframes, and record
 | `PasswordInput` | Password field on the login form. |
 | `Sidebar` | Persistent left nav — Hardware List, My Rentals, Admin Panel (conditional), Logout in the footer. |
 | `AiSearchBar` | "Ask AI..." input on the dashboard; submits the query to `POST /api/search`. |
-| `DataTable` | Generic table — driven by a `columns` prop and a row-actions slot, one component reused three ways rather than built per-view. **Dashboard:** Device Name, Brand, Purchase Date, Status, Rent action (disabled on non-`Available` rows). **Admin:** same columns, Repair/Delete actions only, no Edit (Deviation 4). **My Rentals:** same as Dashboard, Return action instead of Rent — no separate fetch, filters `useInventory`'s already-loaded list client-side to `assigned_to == current user` (from `/api/me`); shows the wireframe's "You don't have any active rentals" empty state when that filtered list is empty. |
+| `DataTable` | Generic table — driven by a `columns` prop and a row-actions slot, one component reused four ways rather than built per-view. **Dashboard:** Device Name, Brand, Purchase Date, Status, Rent action (disabled on non-`Available` rows). **Admin › Hardware tab:** same columns, Repair/Delete actions only, no Edit (Deviation 4). **Admin › Users tab:** Email, Role columns, no row actions; paired with `UserFormModal` to create an account (Deviation 9). **My Rentals:** same as Dashboard, Return action instead of Rent — no separate fetch, filters `useInventory`'s already-loaded list client-side to `assigned_to == current user` (from `/api/me`); shows the wireframe's "You don't have any active rentals" empty state when that filtered list is empty. |
 | `StatusBadge` | Colored pill for `Available` / `In Use` / `Repair`. |
 | `RentButton` | Triggers `POST /api/hardware/:id/rent`; disabled when the device isn't `Available`. Used inside `DataTable`'s row-actions slot on Dashboard. |
 | `ReturnButton` | Triggers `POST /api/hardware/:id/return`. Used inside `DataTable`'s row-actions slot on My Rentals. |
 | `AddDeviceModal` | "Add New Device" form — Name, Brand, Purchase Date (see Deviation 1). |
+| `UserFormModal` | "Add User" form — Email, Password, Admin toggle. Domain check (`@booksy.com`) is server-side only, per Deviation 5 — the form just submits and surfaces the 400 on failure. |
 | `Toast` | Transient confirmation/error notifications (rent, return, add, delete). |
 | `AuthGuard` | Route guard distinguishing admin vs. user; drives which sidebar links render and which routes are reachable. |
 
@@ -46,6 +47,8 @@ Companion to CLAUDE.md. Maps routes and components to the wireframes, and record
 6. **AI search bar wired to `POST /api/search`, not a client-side substring filter.** The brief's AI-native pillar (Semantic Search) requires understanding natural-language intent (e.g. "something to test a mobile app on" → phones), which a substring filter can't do. The search bar is the same UI element; only its backing call changes.
 7. **Sortable table headers, not shown in the wireframe.** CLAUDE.md's Management Engine explicitly requires sort/filter on the dashboard list. The static wireframe doesn't render interactive header states — low-fidelity mockups typically don't — but the brief calls for the behavior.
 8. **Admin Panel link conditional on role.** `AuthGuard` gates `/admin` to admins; showing the link to a non-admin would let them navigate into a page that immediately blocks them. Hiding the link avoids a dead-end click, and matches CLAUDE.md's "Roles beyond Admin/User" non-goal (nothing in between to design a partial-access state for).
+9. **AdminView is tab-based (Hardware / Users), not a single list.** The wireframes only show hardware management; admin-only account creation (`POST`/`GET /api/users`) is a required, already-built brief capability with no corresponding mockup screen, so it's added as a second tab rather than invented as a standalone route.
+10. **`Hardware.notes` / `Hardware.history` are internal-only and not surfaced anywhere.** Both fields exist on the model and are populated from the seed, but no wireframe screen shows them and nothing in the brief requires displaying them. A device-detail tooltip exposing them is a plausible stretch goal, not part of the core path for this build.
 
 ## API Surface
 *(copied verbatim from CLAUDE.md — if these two tables ever disagree, CLAUDE.md is stale, not this file)*
@@ -53,7 +56,6 @@ Companion to CLAUDE.md. Maps routes and components to the wireframes, and record
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | POST | `/api/auth/login` | public | Authenticate, returns JWT |
-| POST | `/api/auth/logout` | user | Invalidate session |
 | GET | `/api/health` | public | Liveness probe (JSON), distinct from the SPA catch-all |
 | GET | `/api/me` | user | Current user identity (id, email, role) — needed by the SPA for admin/user routing and to filter My Rentals client-side |
 | GET | `/api/hardware` | user | List hardware; query params for sort/filter |
@@ -65,5 +67,5 @@ Companion to CLAUDE.md. Maps routes and components to the wireframes, and record
 | POST | `/api/hardware/:id/return` | user | Return device (guarded) |
 | GET | `/api/users` | admin | List accounts |
 | POST | `/api/users` | admin | Create account (only access-provisioning path) |
-| POST | `/api/search` | user | Natural-language query → ranked hardware list. Renamed from `/api/ai/search` to match ui-map.md and the brief. |
+| POST | `/api/search` | user | Natural-language query → `{"ids": [int]}`, ranked. Frontend resolves ids against the already-loaded hardware list (same pattern as My Rentals), not a returned hardware payload. Renamed from `/api/ai/search` to match ui-map.md and the brief. |
 

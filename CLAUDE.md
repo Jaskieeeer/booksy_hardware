@@ -6,7 +6,7 @@ Read this in full before touching code. This is the single source of truth for s
 - **Backend:** Python + FastAPI, SQLModel, SQLite (file-based, per brief's portability guidance).
 - **Dependency management**: uv
 - **Frontend:** Vue.js 3 + Vite, Pinia (state), vue-router.
-- **Auth:** JWT, issued on login; no self-service signup (see Non-Goals).
+- **Auth:** JWT, issued on login; no self-service signup (see Non-Goals). Logout is client-side only — the SPA discards the stored token; no server-side session state exists to invalidate, so there is no logout endpoint.
 - **AI:** Semantic Search pillar only — one function sends the query plus the current hardware list (`id`, `name`, `brand`, `status`) to an LLM, asks for a JSON array of matching `id`s back, and parses that response defensively against malformed/non-JSON output. No embeddings, no vector cache, no keyword fallback.
 
 ## Seed Data — Handling Duplicate `id: 4`
@@ -37,7 +37,6 @@ The seed JSON has two records sharing `id: 4` ("SAMSUNG Galaxy S21" and "Duplica
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | POST | `/api/auth/login` | public | Authenticate, returns JWT |
-| POST | `/api/auth/logout` | user | Invalidate session |
 | GET | `/api/health` | public | Liveness probe (JSON), distinct from the SPA catch-all |
 | GET | `/api/me` | user | Current user identity (id, email, role) — needed by the SPA for admin/user routing and to filter My Rentals client-side |
 | GET | `/api/hardware` | user | List hardware; query params for sort/filter |
@@ -49,11 +48,11 @@ The seed JSON has two records sharing `id: 4` ("SAMSUNG Galaxy S21" and "Duplica
 | POST | `/api/hardware/:id/return` | user | Return device (guarded) |
 | GET | `/api/users` | admin | List accounts |
 | POST | `/api/users` | admin | Create account (only access-provisioning path) |
-| POST | `/api/search` | user | Natural-language query → ranked hardware list. Renamed from `/api/ai/search` to match ui-map.md and the brief. |
+| POST | `/api/search` | user | Natural-language query → `{"ids": [int]}`, ranked. Frontend resolves ids against the already-loaded hardware list (same pattern as My Rentals), not a returned hardware payload. Renamed from `/api/ai/search` to match ui-map.md and the brief. |
 
 ## Frontend Routes / Components
 - `/login` → `LoginView` — `LoginCard`, `EmailInput` (domain validation, inline error), `PasswordInput`
 - `/dashboard` → `DashboardView` — `Sidebar`, `AiSearchBar`, `DataTable` (Device Name/Brand/Purchase Date/Status columns, Rent action), `StatusBadge`, `RentButton`
 - `/my-rentals` → `MyRentalsView` — `Sidebar`, `DataTable` (same columns as Dashboard, Return action instead of Rent). No dedicated endpoint: filters the hardware list already fetched by `useInventory` client-side, `assigned_to == current user` (from `/api/me`).
-- `/admin` → `AdminView` — `Sidebar`, `DataTable` (Dashboard columns + Serial Number, Repair/Delete actions only — no Edit), `AddDeviceModal`
-- Shared: `Sidebar.vue`, `StatusBadge.vue`, `Toast.vue`, `AuthGuard` (route guard, admin vs user), `DataTable.vue` (generic table — `columns` prop + row-actions slot, reused across all three call sites above rather than built as three separate table components)
+- `/admin` → `AdminView` — `Sidebar`; tab-based: **Hardware tab** (`DataTable`, same columns as Dashboard, Repair/Delete actions only — no Edit; `AddDeviceModal`), **Users tab** (`DataTable` of accounts; `UserFormModal` to create one)
+- Shared: `Sidebar.vue`, `StatusBadge.vue`, `Toast.vue`, `AuthGuard` (route guard, admin vs user), `DataTable.vue` (generic table — `columns` prop + row-actions slot, reused across all four call sites above — Dashboard, My Rentals, Admin Hardware tab, Admin Users tab — rather than built as separate table components)
