@@ -1,11 +1,14 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import { api } from '../api/client'
 import { useInventory } from '../stores/inventory'
+import { useToast } from '../stores/toast'
 import DataTable from '../components/DataTable.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import RepairToggle from '../components/RepairToggle.vue'
 import DeleteButton from '../components/DeleteButton.vue'
 import AddDeviceModal from '../components/AddDeviceModal.vue'
+import UserFormModal from '../components/UserFormModal.vue'
 
 const inventory = useInventory()
 const activeTab = ref('hardware')
@@ -18,12 +21,35 @@ const columns = [
   { key: 'status', label: 'Status', sortable: true },
 ]
 
+const users = ref([])
+const showAddUserModal = ref(false)
+
+const userColumns = [
+  { key: 'email', label: 'Email', sortable: true },
+  { key: 'is_admin', label: 'Admin', sortable: true },
+]
+
+async function fetchUsers() {
+  try {
+    users.value = await api.get('/api/users')
+  } catch (err) {
+    useToast().show(err.message, 'error')
+  }
+}
+
+function handleUserCreated(user) {
+  users.value.push(user)
+}
+
 onMounted(() => {
   // Same store Dashboard/My Rentals populate — only fetch if nothing has
   // loaded it yet (e.g. a direct reload on /admin).
   if (inventory.items.length === 0) {
     inventory.fetch()
   }
+  // Small list, no lazy-loading complexity needed — just fetch on mount
+  // rather than gating it behind tab activation.
+  fetchUsers()
 })
 </script>
 
@@ -71,9 +97,22 @@ onMounted(() => {
     <AddDeviceModal v-if="showAddModal" @close="showAddModal = false" />
   </section>
 
-  <!-- Users tab: account list + creation lands in a later pass. -->
   <section v-else>
-    <p>User management is coming soon.</p>
+    <div class="admin-hardware__toolbar">
+      <button type="button" class="admin-hardware__add" @click="showAddUserModal = true">
+        + Add User
+      </button>
+    </div>
+
+    <DataTable :columns="userColumns" :rows="users" empty-message="No accounts found.">
+      <template #cell-is_admin="{ value }">{{ value ? 'Yes' : 'No' }}</template>
+    </DataTable>
+
+    <UserFormModal
+      v-if="showAddUserModal"
+      @close="showAddUserModal = false"
+      @created="handleUserCreated"
+    />
   </section>
 </template>
 
