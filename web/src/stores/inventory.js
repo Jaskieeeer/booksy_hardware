@@ -33,5 +33,13 @@ export const useInventory = defineStore('inventory', {
         this.items[index] = { ...this.items[index], ...patch }
       }
     },
+
+    addItem(item) {
+      this.items.push(item)
+    },
+
+    removeItem(id) {
+      this.items = this.items.filter((item) => item.id !== id)
+    },
   },
 })
