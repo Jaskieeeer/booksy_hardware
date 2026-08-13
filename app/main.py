@@ -100,8 +100,8 @@ def create_app() -> FastAPI:
 
         @app.get("/{full_path:path}")
         async def spa(full_path: str):
-            candidate = DIST_DIR / full_path
-            if full_path and candidate.is_file():
+            candidate = (DIST_DIR / full_path).resolve()
+            if full_path and candidate.is_file() and candidate.is_relative_to(DIST_DIR.resolve()):
                 return FileResponse(candidate)
             return FileResponse(DIST_DIR / "index.html")
 
